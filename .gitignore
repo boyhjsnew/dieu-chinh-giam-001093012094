@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.data/
+.env*
+!.env.example
+coverage/
+
+components/.test-*
+
+.vercel/
+/Mau_Dieu_Chinh_29_cot.xlsx
+/Mau_Dieu_Chinh_30_cot.xlsx
