@@ -255,7 +255,7 @@ export default function AdjustmentTool() {
       }
       setNotice(
         stop.current
-          ? "Đã tạm dừng. Kết quả đã được lưu; các hóa đơn chưa gửi có thể tiếp tục."
+          ? "Đã tạm dừng. Tải kết quả trước khi rời trang."
           : "Đã xử lý xong lượt gửi. Kiểm tra từng kết quả trong bảng bên dưới.",
       );
     } catch (e) {
@@ -706,8 +706,8 @@ export default function AdjustmentTool() {
                       aria-label="Tiến độ điều chỉnh"
                     />
                     <small>
-                      Giữ trang mở trong khi xử lý. Khi mở lại, kết quả đã lưu
-                      sẽ được khôi phục.
+                      Giữ trang mở và tải kết quả khi hoàn tất. Nếu mất kết nối,
+                      hãy đối chiếu trên M-invoice trước khi gửi lại.
                     </small>
                   </div>
                 )}

@@ -51,13 +51,12 @@ Yêu cầu Node.js từ 20.9 trở lên, khuyến nghị Node.js LTS. Cần mạ
 ## Production
 
 ```sh
-cp .env.example .env.local
-# Điền SESSION_SECRET bằng giá trị ngẫu nhiên đủ dài
 npm run build
 npm start
 ```
 
-- Cấu hình `SESSION_SECRET` ít nhất 32 ký tự, giữ nguyên giữa các lần khởi động. Dev tự tạo khóa trong `.data` nếu chưa cấu hình. Production không dùng khóa mặc định.
+- Không cần đặt `SESSION_SECRET`. Mỗi lần build tạo khóa ngẫu nhiên riêng trong mã máy chủ. Giữ kín thư mục `.next/server`. Người dùng cần đăng nhập lại sau khi triển khai bản mới. Nếu cần giữ phiên, có thể cấu hình `SESSION_SECRET` ngẫu nhiên ít nhất 32 ký tự. Dev tự tạo khóa trong `.data`.
+- Trên Vercel, mặc định lưu tạm trong `/tmp/minvoice-adjustment`. Các phiên bản máy chủ có thể không thấy dữ liệu của nhau. Không đảm bảo khôi phục hoặc chống gửi trùng giữa các lần gọi. Tải kết quả ngay và đối chiếu trước khi gửi lại.
 - Token nằm trong cookie mã hóa HttpOnly / SameSite Strict, cookie Secure ở production. Không lưu mật khẩu.
 - Deploy một Node.js server có HTTPS và volume lưu bền vững cho `DATA_DIR`. `.data` chứa dữ liệu hóa đơn khách hàng, job và dấu gửi; cần giữ quyền truy cập hạn chế, sao lưu phù hợp. Không commit hoặc đưa thư mục này vào ZIP source.
 - Không dùng ổ đĩa tạm của serverless cho production; muốn scale nhiều máy cần thay filesystem ledger/lock bằng DB và cơ chế khóa dùng chung.
