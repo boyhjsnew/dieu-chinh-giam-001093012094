@@ -56,14 +56,36 @@ test("never parses the example sheet when data worksheet was deleted", async () 
     /Điều chỉnh/,
   );
 });
-test("rejects numeric identifiers instead of losing displayed leading zeroes", async () => {
+test("numeric K, M and O accept mixed text and numbers and keep displayed zeros", async () => {
   const w = new ExcelJS.Workbook();
   await w.xlsx.load(await exampleBuffer());
   const s = w.getWorksheet(1);
+  s.getCell("K2").value = 123;
+  s.getCell("K2").style = { numFmt: "00000" };
+  s.getCell("K3").value = "00123";
+  s.getCell("M2").value = 1;
   s.getCell("O2").value = 789;
-  s.getCell("O2").numFmt = "00000000";
+  s.getCell("O2").style = { numFmt: "00000000" };
+  s.getCell("O3").value = "00000789";
+  s.getRow(4).values = s.getRow(2).values;
+  s.getCell("K4").value = 456;
   const r = await parseWorkbook(await w.xlsx.writeBuffer());
-  assert.ok(r.errors.some((e) => e.field === "relatedNumber" && e.row === 2));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(
+    r.invoices.map((i) => i.rows),
+    [[2, 3], [4]],
+  );
+  assert.deepEqual(
+    r.invoices.map(({ payload: p }) => [
+      p.so_benh_an,
+      p.relatedTemplateCode,
+      p.relatedInvoiceNumber,
+    ]),
+    [
+      ["00123", "1", "00000789"],
+      ["456", "1", "789"],
+    ],
+  );
 });
 
 test("adjustment headers follow the wiki and previous templates produce the same payload", async () => {
@@ -146,4 +168,22 @@ test("buyer address is optional and old headers still import addresses", async (
       address ?? "",
     );
   }
+});
+
+test("numeric buyer tax, bank account and item codes are accepted", async () => {
+  const w = new ExcelJS.Workbook();
+  await w.xlsx.load(await exampleBuffer());
+  const s = w.getWorksheet(1);
+  for (const row of [2, 3]) {
+    s.getCell("E" + row).value = 106026495;
+    s.getCell("E" + row).style = { numFmt: "0000000000" };
+    s.getCell("H" + row).value = 123456;
+    s.getCell("Q" + row).value = 42;
+  }
+  const r = await parseWorkbook(await w.xlsx.writeBuffer());
+  assert.deepEqual(r.errors, []);
+  const p = r.invoices[0].payload;
+  assert.equal(p.inv_buyerTaxCode, "0106026495");
+  assert.equal(p.inv_buyerBankAccount, "123456");
+  assert.equal(p.details[0].data[0].inv_itemCode, "42");
 });

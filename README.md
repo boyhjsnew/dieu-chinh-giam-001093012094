@@ -24,7 +24,7 @@ Yêu cầu Node.js từ 20.9 trở lên, khuyến nghị Node.js LTS. Cần mạ
 - Tải file mẫu. Nhập dữ liệu thật vào sheet **Điều chỉnh**, giữ nguyên tên sheet và tên các cột. Sheet **Ví dụ (không gửi)** chỉ để tham khảo.
 - Một dòng là một mặt hàng. Cột K **Số đơn hàng (*)** được gửi vào `so_benh_an`. Các dòng cùng số đơn hàng được ghép thành một hóa đơn, kể cả khi không liền nhau. Thông tin đầu phiếu phải giống nhau trên các dòng này.
 - Không yêu cầu ID hóa đơn gốc. Điền ngày, mẫu số, ký hiệu và số hóa đơn gốc.
-- MST, số hóa đơn gốc, mẫu số, tài khoản ngân hàng, mã hàng và số đơn hàng phải là **Text** để giữ số 0 đầu. Nếu Excel đã lưu thành số, đổi định dạng và nhập lại nội dung; chỉ đổi định dạng không khôi phục được số 0 đã mất.
+- Các mã định danh chấp nhận cả số và Text. Nên dùng Text cho mã dài hoặc có số 0 đầu. Nếu Excel đã làm mất chữ số, hãy đối chiếu và nhập lại theo bản gốc.
 - Chọn hoặc kéo thả file Excel để tự động kiểm tra dữ liệu. Lỗi hiển thị theo dòng Excel, số đơn hàng, trường và nội dung. Có thể tải danh sách lỗi CSV.
 - Khi dữ liệu hợp lệ, xem trước nội dung, tích xác nhận, nhấn **Gửi**.
 - Theo dõi kết quả từng hóa đơn và tải Excel kết quả. API từ chối sẽ hiển thị mã và thông báo API.
