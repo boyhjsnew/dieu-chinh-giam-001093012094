@@ -5,7 +5,8 @@ import {
   fail,
 } from "../../../lib/http.mjs";
 import { parseWorkbook, MAX_FILE_BYTES } from "../../../lib/excel.mjs";
-import { createJob } from "../../../lib/jobs.mjs";
+import { createJob, sealJob } from "../../../lib/jobs.mjs";
+import { sessionSecret } from "../../../lib/auth.mjs";
 export const runtime = "nodejs";
 export async function POST(request) {
   try {
@@ -34,7 +35,11 @@ export async function POST(request) {
     }
     if (parsed.errors.length) return json({ validation: parsed }, 422);
     const job = await createJob(session, parsed.invoices, file.name);
-    return json({ job, rowCount: parsed.rowCount });
+    return json({
+      job,
+      jobToken: sealJob(job, session, await sessionSecret()),
+      rowCount: parsed.rowCount,
+    });
   } catch (e) {
     return fail(e);
   }

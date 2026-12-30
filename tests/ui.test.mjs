@@ -13,6 +13,7 @@ Object.assign(globalThis, {
   navigator: dom.window.navigator,
   HTMLElement: dom.window.HTMLElement,
   FormData: dom.window.FormData,
+  sessionStorage: dom.window.sessionStorage,
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 const require = createRequire(import.meta.url);

@@ -4,7 +4,8 @@ import {
   requireOrigin,
   fail,
 } from "../../../../../lib/http.mjs";
-import { sendNext } from "../../../../../lib/jobs.mjs";
+import { sendNext, readCarriedJob, sealJob } from "../../../../../lib/jobs.mjs";
+import { sessionSecret } from "../../../../../lib/auth.mjs";
 import { submitInvoice } from "../../../../../lib/upstream.mjs";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -22,7 +23,10 @@ export async function POST(request, { params }) {
       );
     const session = await requireSession();
     const { id } = await params;
-    return json({ job: await sendNext(session, id, submitInvoice) });
+    const key = await sessionSecret();
+    const carried = await readCarriedJob(session, id, input.jobToken, key);
+    const job = await sendNext(session, id, submitInvoice, undefined, carried);
+    return json({ job, jobToken: sealJob(job, session, key) });
   } catch (e) {
     return fail(e);
   }

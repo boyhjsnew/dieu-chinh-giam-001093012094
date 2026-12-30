@@ -11,6 +11,34 @@ const states = {
 };
 const money = (n) =>
   new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(n || 0);
+const JOB_STORE = "minvoice_adjustment_job";
+function accountKey(user) {
+  return user
+    ? `${user.taxCode}|${String(user.username).toLowerCase()}|${user.unit || "VP"}`
+    : "";
+}
+function readStoredJob(user) {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(JOB_STORE) || "null");
+    if (
+      stored?.job?.id &&
+      stored.jobToken &&
+      stored.account === accountKey(user)
+    )
+      return stored;
+  } catch {}
+  return null;
+}
+function writeStoredJob(job, jobToken, user) {
+  try {
+    if (job?.id && jobToken && user)
+      sessionStorage.setItem(
+        JOB_STORE,
+        JSON.stringify({ job, jobToken, account: accountKey(user) }),
+      );
+    else sessionStorage.removeItem(JOB_STORE);
+  } catch {}
+}
 function Icon({ name, size = 20 }) {
   const paths = {
     file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h5",
@@ -82,6 +110,7 @@ export default function AdjustmentTool() {
   const [file, setFile] = useState(null),
     [validation, setValidation] = useState(null),
     [job, setJob] = useState(null),
+    [jobToken, setJobToken] = useState(""),
     [running, setRunning] = useState(false),
     [confirmed, setConfirmed] = useState(false);
   const [query, setQuery] = useState(""),
@@ -100,8 +129,16 @@ export default function AdjustmentTool() {
         setUser(session.user);
         try {
           const latest = await api("/api/jobs/latest");
-          if (active && latest.job) {
-            setJob(latest.job);
+          const stored = readStoredJob(session.user);
+          const restored =
+            stored ||
+            (latest.job
+              ? { job: latest.job, jobToken: latest.jobToken }
+              : null);
+          if (active && restored?.job) {
+            setJob(restored.job);
+            setJobToken(restored.jobToken || "");
+            writeStoredJob(restored.job, restored.jobToken, session.user);
             setNotice(
               "Đã khôi phục lượt xử lý gần nhất của tài khoản. Kiểm tra kết quả trước khi tiếp tục.",
             );
@@ -135,6 +172,8 @@ export default function AdjustmentTool() {
       stop.current = true;
       setUser(null);
       setJob(null);
+      setJobToken("");
+      writeStoredJob(null, "");
       setValidation(null);
       setFile(null);
       setConfirmed(false);
@@ -153,8 +192,14 @@ export default function AdjustmentTool() {
       setCredentials((c) => ({ ...c, password: "" }));
       setUser(result.user);
       const latest = await api("/api/jobs/latest");
-      setJob(latest.job);
-      if (latest.job) setNotice("Đã khôi phục lượt xử lý gần nhất.");
+      const stored = readStoredJob(result.user);
+      const restored =
+        stored ||
+        (latest.job ? { job: latest.job, jobToken: latest.jobToken } : null);
+      setJob(restored?.job || null);
+      setJobToken(restored?.jobToken || "");
+      writeStoredJob(restored?.job, restored?.jobToken, result.user);
+      if (restored?.job) setNotice("Đã khôi phục lượt xử lý gần nhất.");
     } catch (e) {
       handleError(e);
     } finally {
@@ -168,6 +213,8 @@ export default function AdjustmentTool() {
       await api("/api/logout", { method: "POST" });
       setUser(null);
       setJob(null);
+      setJobToken("");
+      writeStoredJob(null, "");
       setFile(null);
       setValidation(null);
       setConfirmed(false);
@@ -185,6 +232,8 @@ export default function AdjustmentTool() {
     setNotice("");
     setConfirmed(false);
     setJob(null);
+    setJobToken("");
+    writeStoredJob(null, "");
     setValidation(null);
     setFile(null);
     if (!next.name.toLowerCase().endsWith(".xlsx")) {
@@ -205,6 +254,8 @@ export default function AdjustmentTool() {
     try {
       const r = await api("/api/prepare", { method: "POST", body: form });
       setJob(r.job);
+      setJobToken(r.jobToken || "");
+      writeStoredJob(r.job, r.jobToken, user);
     } catch (e) {
       if (e.validation) {
         setValidation(e.validation);
@@ -221,6 +272,7 @@ export default function AdjustmentTool() {
     setError("");
     setNotice("");
     let current = job;
+    let currentToken = jobToken;
     try {
       while (
         !stop.current &&
@@ -236,10 +288,13 @@ export default function AdjustmentTool() {
         const r = await api(`/api/jobs/${current.id}/next`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ confirmed: true }),
+          body: JSON.stringify({ confirmed: true, jobToken: currentToken }),
         });
         current = r.job;
+        currentToken = r.jobToken || currentToken;
         setJob(current);
+        setJobToken(currentToken);
+        writeStoredJob(current, currentToken, user);
         if (
           current.invoices.some(
             (i) => i.sessionExpired && previouslyPending.has(i.group),
@@ -261,13 +316,49 @@ export default function AdjustmentTool() {
     } catch (e) {
       handleError(e);
       try {
-        const r = await api(`/api/jobs/${current.id}`);
+        const r = await api(`/api/jobs/${current.id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobToken: currentToken }),
+        });
         setJob(r.job);
+        setJobToken(r.jobToken || currentToken);
+        writeStoredJob(r.job, r.jobToken || currentToken, user);
       } catch {}
     } finally {
       runGuard.current = false;
       setRunning(false);
       setConfirmed(false);
+    }
+  }
+  async function downloadResults() {
+    if (!job) return;
+    setError("");
+    try {
+      const response = await fetch(`/api/jobs/${job.id}/results`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ jobToken }),
+      });
+      if (!response.ok) {
+        let message = "Không thể tải kết quả.";
+        try {
+          message = (await response.json()).message || message;
+        } catch {}
+        const error = new Error(message);
+        error.status = response.status;
+        throw error;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Ket_Qua_Dieu_Chinh.xlsx";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      handleError(e);
     }
   }
   function exportErrors() {
@@ -638,13 +729,14 @@ export default function AdjustmentTool() {
                     </p>
                   </div>
                   {hasSent && (
-                    <a
+                    <button
+                      type="button"
                       className="button secondary small"
-                      href={`/api/jobs/${job.id}/results`}
+                      onClick={downloadResults}
                     >
                       <Icon name="download" size={16} />
                       Tải kết quả Excel
-                    </a>
+                    </button>
                   )}
                 </div>
                 {canContinue && (

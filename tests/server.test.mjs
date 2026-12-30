@@ -5,7 +5,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { sealSession, openSession, tenantHost } from "../lib/auth.mjs";
 import { classifyResponse, loginAccount } from "../lib/upstream.mjs";
-import { createJob, getJob, sendNext } from "../lib/jobs.mjs";
+import {
+  createJob,
+  getJob,
+  sendNext,
+  sealJob,
+  openJob,
+  loadJob,
+} from "../lib/jobs.mjs";
 const secret = Buffer.alloc(32, 7);
 const identity = {
   taxCode: "0106026495-998",
@@ -204,6 +211,29 @@ test("recovers recorded success after job write was interrupted", async (t) => {
   );
   assert.equal(result.invoices[0].status, "success");
   assert.equal(result.invoices[0].invoiceId, "saved-id");
+});
+test("sealed job token lets send continue when disk job is missing", async (t) => {
+  const dir = await fixture(t);
+  const empty = await fixture(t);
+  const job = await createJob(identity, invoices(), "test.xlsx", dir);
+  const key = Buffer.alloc(32, 9);
+  const token = sealJob(job, identity, key);
+  assert.equal(openJob(token, identity, key).id, job.id);
+  assert.equal(openJob(token, { ...identity, username: "other" }, key), null);
+  assert.equal(openJob(token.slice(0, -4) + "xxxx", identity, key), null);
+  let calls = 0;
+  const send = async () => {
+    calls++;
+    return { status: "success", code: "00", message: "OK" };
+  };
+  const carried = openJob(token, identity, key);
+  await assert.rejects(() => loadJob(identity, job.id, empty), /không tồn tại/);
+  const sent = await sendNext(identity, job.id, send, empty, carried);
+  assert.equal(calls, 1);
+  assert.equal(sent.invoices[0].status, "success");
+  const replay = await sendNext(identity, job.id, send, empty, sent);
+  assert.equal(calls, 1);
+  assert.equal(replay.invoices[0].status, "success");
 });
 test("raw JSON null is unknown; recognized business failure can be retried in a new job", async (t) => {
   assert.equal(classifyResponse(200, "null").status, "unknown");
